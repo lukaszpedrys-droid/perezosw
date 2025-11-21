@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cost Split Travel</title>
+
+  <!-- CSS inline (działa na file:// oraz content://) -->
+  <style>
+  :root {
+    --primary-color: #1e88e5;
+    --primary-light: #64b5f6;
+    --primary-dark: #0d47a1;
+    --secondary-color: #f5f5f5;
+    --accent-color: #ff5722;
+    --text-color: #333;
+    --light-text: #fff;
+    --weekend-color: #eaeaea; /* weekend na szaro */
+    --holiday-color: #f44336;
+    --today-color: #e3f2fd;
+    --has-data-color: #e6f4ea; /* zielone tło dla dni z danymi */
+    --driver-vacation-color: #fffacd; /* Jasno żółty - urlop */
+
+    --warning-bg: #fff8e1;
+    --warning-text: #8a6d3b;
+    --warning-border: #ffe0a3;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background-color:#f0f8ff; color:var(--text-color); line-height:1.6; -webkit-tap-highlight-color: transparent; }
+  .container { max-width:100%; margin:0 auto; padding:15px; }
+  header { background-color:var(--primary-color); color:var(--light-text); padding:15px; text-align:center; border-radius:10px; margin-bottom:20px; box-shadow:0 4px 6px rgba(0,0,0,0.1); }
+  h1 { font-size:1.5rem; margin-bottom:10px; }
+  .menu { display:grid; grid-template-columns:repeat(2,1fr); gap:15px; margin-bottom:20px; }
+  .menu-item { background:#fff; border-radius:10px; padding:20px; text-align:center; box-shadow:0 2px 5px rgba(0,0,0,0.1); cursor:pointer; transition:transform .3s, box-shadow .3s; }
+  .menu-item:hover { transform:translateY(-5px); box-shadow:0 5px 15px rgba(0,0,0,0.1); }
+  .menu-item i { font-size:2rem; color:var(--primary-color); margin-bottom:10px; }
+
+  .calendar-container { background:#fff; border-radius:10px; padding:15px; box-shadow:0 2px 5px rgba(0,0,0,0.1); margin-bottom:20px; touch-action: pan-y; }
+  .calendar-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; gap:8px; }
+  .calendar-header button { background:var(--primary-color); color:#fff; border:none; border-radius:5px; padding:8px 12px; cursor:pointer; }
+  .calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .calendar-day {
+    text-align:center; padding:10px 5px; border-radius:5px; cursor:pointer;
+    min-height:48px; display:flex; align-items:center; justify-content:center; flex-direction:column;
+    transition: background-color .2s, border-color .2s;
+    user-select: none;
+  }
+  .calendar-day.weekend { background:var(--weekend-color); }
+  .calendar-day.holiday { background:var(--holiday-color); color:#fff; }
+  .calendar-day.today { background:var(--today-color); font-weight:bold; border:2px solid var(--primary-color); }
+  .calendar-day.has-data { background:var(--has-data-color); border:2px solid #34a85333; }
+  .calendar-day.driver-vacation {  background: var(--driver-vacation-color);  border: 2px solid #e6db5f;}
+
+  .form-container { background:#fff; border-radius:10px; padding:15px; box-shadow:0 2px 5px rgba(0,0,0,0.1); margin-bottom:20px; }
+  .form-group { margin-bottom:15px; }
+  /* Tytuły pól formularzy */
+  .form-group > label { display:block; margin-bottom:5px; font-weight:bold; }
+
+  /* Pole formularza – bez checkboxów/radio */
+  .form-group input:not([type="checkbox"]):not([type="radio"]), 
+  .form-group select {
+    width:100%; padding:10px; border:1px solid #ddd; border-radius:5px; min-height:44px;
+  }
+
+  /* Przyciski */
+  .btn { background:var(--primary-color); color:#fff; border:none; border-radius:5px; padding:12px 16px; cursor:pointer; font-weight:bold; transition:background-color .3s; min-height:44px; }
+  .btn:hover { background:var(--primary-dark); }
+  .btn-secondary { background:#6c757d; }
+  .btn-secondary:hover { background:#5a6268; }
+  .back-btn { background:var(--primary-light); color:#fff; border:none; border-radius:5px; padding:8px 12px; cursor:pointer; margin-bottom:15px; display:inline-flex; align-items:center; }
+  .back-btn i { margin-right:5px; }
+  .hidden { display:none !important; }
+  .tab-container { margin-bottom:20px; }
+  .tabs { display:flex; border-bottom:1px solid #ddd; margin-bottom:15px; }
+  .tab { padding:10px 15px; cursor:pointer; border-bottom:3px solid transparent; }
+  .tab.active { border-bottom:3px solid var(--primary-color); font-weight:bold; }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+  .table-wrap { width:100%; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; margin-bottom:20px; }
+  th, td { padding:10px; text-align:left; border-bottom:1px solid #ddd; white-space:nowrap; }
+  th { background:var(--primary-light); color:#fff; }
+  tr:nth-child(even) { background:#f9f9f9; }
+  .utils { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
+
+  .debug-panel { position:fixed; bottom:10px; left:10px; right:10px; max-height:40vh; overflow:auto; background:#fff4f4; color:#a40000; border:1px solid #ffbdbd; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); padding:8px 10px; font-size:12px; display:none; z-index:9999; }
+  .debug-panel b { color:#7a0000; }
+
+  /* Walidacja i delikatne komunikaty */
+  .invalid { border-color: var(--holiday-color) !important; box-shadow:0 0 0 2px rgba(244,67,54,0.15); }
+  .hint { display:none; margin:6px 0 10px; padding:8px 10px; border-radius:6px; background:var(--warning-bg); color:var(--warning-text); border:1px solid var(--warning-border); font-size:0.95rem; }
+  .hint.show { display:block; }
+
+  .driver-badge { display:inline-flex; align-items:center; gap:6px; color:#0d47a1; font-weight:600; }
+  .radio-center { text-align:center; }
+
+  #costs-results { overflow-x:auto; }
+
+  /* ====== POPRAWKI CHECKBOXÓW ====== */
+
+  /* Lista osób w widoku dnia */
+  #people-checkboxes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #people-checkboxes label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start; /* kluczowe: tekst tuż obok checkboxa */
+    gap: 10px;
+    margin: 0;
+    font-weight: normal; /* tylko wiersze z osobami */
+    cursor: pointer;
+  }
+  #people-checkboxes input[type="checkbox"] {
+    appearance: auto;
+    -webkit-appearance: checkbox;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    accent-color: var(--primary-color);
+    line-height: normal;
+  }
+
+  /* Checkbox "Urlop kierowcy" */
+  #day-view #driver-vacation-cb {
+    appearance: auto;
+    -webkit-appearance: checkbox;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    accent-color: var(--primary-color);
+    line-height: normal;
+  }
+  /* Upewnij się, że label "Urlop kierowcy" nie rozpycha się */
+  #day-view .form-group label[for="driver-vacation-cb"],
+  #day-view .form-group label:has(#driver-vacation-cb) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    font-weight: normal;
+  }
+
+  /* Checkboxy osób w formularzu "Dodaj trasę" */
+  #route-people-checkboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  #route-people-checkboxes label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0;
+    font-weight: normal;
+    cursor: pointer;
+  }
+  #route-people-checkboxes input[type="checkbox"] {
+    appearance: auto;
+    -webkit-appearance: checkbox;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    accent-color: var(--primary-color);
+    line-height: normal;
+  }
+
+  /* Wersja dwu-kolumnowa listy osób (opcjonalnie, 600px+) */
+  @media (min-width: 600px) {
+    #people-checkboxes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 10px 16px;
+    }
+  }
+
+  /* ====== KONIEC POPRAWEK CHECKBOXÓW ====== */
+
+  @media (max-width:768px) {
+    .menu { grid-template-columns:1fr; }
+    .calendar-day { padding:8px 2px; font-size:0.95rem; }
+    .tab { padding:10px 10px; }
+    .table-wrap table { min-width: 760px; }
+    #costs-results table { min-width: 760px; }
+  }
+  </style>
+
+  <!-- Ikony (CDN) – opcjonalnie; wymaga internetu -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+</head>
+<body>
+    <div class="container">
+        <div id="main-menu">
+            <header>
+                <h1><i class="fas fa-car"></i> Cost Split Travel</h1>
+                <p>Aplikacja do dzielenia kosztów podróży</p>
+            </header>
+
+            <div class="menu">
+                <div class="menu-item" id="calendar-menu">
+                    <i class="fas fa-calendar-alt"></i>
+                    <h3>Kalendarz</h3>
+                    <p>Wybierz miesiąc i dzień</p>
+                </div>
+                <div class="menu-item" id="routes-menu">
+                    <i class="fas fa-route"></i>
+                    <h3>Trasy</h3>
+                    <p>Dodaj trasy dojazdu i powrotu</p>
+                </div>
+                <div class="menu-item" id="people-menu">
+                    <i class="fas fa-users"></i>
+                    <h3>Osoby</h3>
+                    <p>Dodaj osoby podróżujące</p>
+                </div>
+                <div class="menu-item" id="refueling-menu">
+                    <i class="fas fa-gas-pump"></i>
+                    <h3>Tankowania</h3>
+                    <p>Zarządzaj tankowaniami</p>
+                </div>
+                <div class="menu-item" id="costs-menu">
+                    <i class="fas fa-calculator"></i>
+                    <h3>Koszty</h3>
+                    <p>Przeglądaj koszty podróży</p>
+                </div>
+            </div>
+
+            <div class="utils">
+                <button class="btn btn-secondary" id="reset-data">🧹 Resetuj dane</button>
+                <button class="btn btn-secondary" id="export-data">📤 Eksport danych</button>
+                <label for="import-file" class="btn btn-secondary">📥 Import danych</label>
+                <input type="file" id="import-file" accept="application/json" class="hidden" />
+            </div>
+        </div>
+
+        <div id="calendar-view" class="hidden">
+            <button class="back-btn" id="back-from-calendar"><i class="fas a fa-arrow-left"></i> Powrót</button>
+            <div class="calendar-container">
+                <div class="calendar-header">
+                    <button id="prev-month" aria-label="Poprzedni miesiąc"><i class="fas fa-chevron-left"></i></button>
+                    <h2 id="current-month-year">Miesiąc</h2>
+                    <button id="next-month" aria-label="Następny miesiąc"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div class="calendar-grid" id="calendar-grid"></div>
+            </div>
+        </div>
+
+        <div id="day-view" class="hidden">
+            <button class="back-btn" id="back-from-day"><i class="fas fa-arrow-left"></i> Powrót</button>
+            <div class="form-container">
+                <h2 id="day-title">Dzień</h2>
+                <div id="day-hint" class="hint"></div>
+                <div class="form-group">
+                    <label>Osoby podróżujące:</label>
+                    <div id="people-checkboxes"></div>
+                </div>
+                <div class="form-group">
+                    <label>Trasa dojazdu:</label>
+                    <select id="route-to"><option value="">Wybierz trasę</option></select>
+                </div>
+                <div class="form-group">
+                    <label>Trasa powrotu:</label>
+                    <select id="route-from"><option value="">Wybierz trasę</option></select>
+                </div>
+                
+                <div class="form-group">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:normal; cursor:pointer;">
+                        <input type="checkbox" id="driver-vacation-cb"/>
+                        <span>Urlop kierowcy (ten dzień będzie oznaczony na żółto)</span>
+                    </label>
+                </div>
+                <button class="btn" id="save-day">Zapisz</button>
+            </div>
+        </div>
+
+        <div id="routes-view" class="hidden">
+            <button class="back-btn" id="back-from-routes"><i class="fas fa-arrow-left"></i> Powrót</button>
+            <div class="tab-container">
+                <div class="tabs">
+                    <div class="tab active" data-tab="routes-list">Lista tras</div>
+                    <div class="tab" data-tab="add-route">Dodaj trasę</div>
+                </div>
+                <div class="tab-content active" id="routes-list">
+                    <div class="table-wrap">
+                        <table id="routes-table">
+                            <thead>
+                                <tr><th>Nazwa</th><th>Typ</th><th>Km</th><th>Osoby</th><th>Akcje</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-content" id="add-route">
+                    <div class="form-group">
+                        <label>Nazwa trasy:</label>
+                        <input type="text" id="route-name" placeholder="Nazwa trasy"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Typ trasy:</label>
+                        <select id="route-type">
+                            <option value="dojazd">Dojazd</option>
+                            <option value="powrot">Powrót</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Ilość km:</label>
+                        <input type="number" id="route-km" placeholder="Ilość kilometrów" step="0.1" min="0" inputmode="decimal"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Osoby przypisane do trasy:</label>
+                        <div id="route-people-checkboxes"></div>
+                        <div id="route-people-hint" class="hint"></div>
+                    </div>
+                    <button class="btn" id="save-route">Zapisz trasę</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="people-view" class="hidden">
+            <button class="back-btn" id="back-from-people"><i class="fas fa-arrow-left"></i> Powrót</button>
+            <div class="tab-container">
+                <div class="tabs">
+                    <div class="tab active" data-tab="people-list">Lista osób</div>
+                    <div class="tab" data-tab="add-person">Dodaj osobę</div>
+                </div>
+                <div class="tab-content active" id="people-list">
+                    <div class="table-wrap">
+                        <table id="people-table">
+                            <thead>
+                                <tr><th>Imię i nazwisko</th><th>Km mniej</th><th>Amortyzacja</th><th class="radio-center">Kierowca</th><th>Akcje</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <p style="font-size:0.95rem;color:#555;margin-top:-10px;">Możesz wybrać jednego kierowcę – jego km są liczone jako 100% trasy.</p>
+                </div>
+                <div class="tab-content" id="add-person">
+                    <div class="form-group">
+                        <label>Imię i nazwisko:</label>
+                        <input type="text" id="person-name" placeholder="Imię i nazwisko"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Ilość km mniej względem dojazdu i powrotu:</label>
+                        <input type="number" id="person-km-less" placeholder="Ilość km mniej" step="0.1" min="0" inputmode="decimal"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Kwota amortyzacji dziennej:</label>
+                        <input type="number" id="person-amortization" placeholder="Kwota amortyzacji" step="0.01" min="0" inputmode="decimal"/>
+                    </div>
+                    <button class="btn" id="save-person">Zapisz osobę</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="refueling-view" class="hidden">
+            <button class="back-btn" id="back-from-refueling"><i class="fas fa-arrow-left"></i> Powrót</button>
+            <div class="tab-container">
+                <div class="tabs">
+                    <div class="tab active" data-tab="refueling-list">Lista tankowań</div>
+                    <div class="tab" data-tab="add-refueling">Dodaj/Edytuj tankowanie</div>
+                </div>
+                <div class="tab-content active" id="refueling-list">
+                    <div class="form-group" style="max-width:360px;">
+                        <label>Wybierz miesiąc:</label>
+                        <input type="month" id="refueling-month"/>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="refueling-table">
+                            <thead>
+                                <tr><th>Data</th><th>Cena paliwa</th><th>Ilość km</th><th>Ilość paliwa</th><th>Średnie spalanie</th><th>Akcje</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-content" id="add-refueling">
+                    <div class="form-group">
+                        <label>Data tankowania:</label>
+                        <input type="date" id="refueling-date"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Cena paliwa (zł/l):</label>
+                        <input type="number" id="refueling-price" placeholder="Cena paliwa" step="0.01" min="0" inputmode="decimal"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Ilość przejechanych km:</label>
+                        <input type="number" id="refueling-km" placeholder="Ilość km" step="0.1" min="0" inputmode="decimal"/>
+                    </div>
+                    <div class="form-group">
+                        <label>Ilość zatankowanego paliwa (l):</label>
+                        <input type="number" id="refueling-amount" placeholder="Ilość paliwa" step="0.01" min="0" inputmode="decimal"/>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn" id="save-refueling">Zapisz tankowanie</button>
+                        <button class="btn btn-secondary hidden" id="cancel-refueling-edit">Anuluj edycję</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="costs-view" class="hidden">
+            <button class="back-btn" id="back-from-costs"><i class="fas fa-arrow-left"></i> Powrót</button>
+            <div class="form-container">
+                <h2>Koszty dojazdu</h2>
+                <div class="form-group" style="max-width:360px;">
+                    <label>Wybierz miesiąc:</label>
+                    <input type="month" id="costs-month"/>
+                </div>
+                <button class="btn" id="calculate-costs">Oblicz koszty</button>
+                <div id="costs-results"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="debug-panel" class="debug-panel"></div>
+
+    <script>
+    window.addEventListener('DOMContentLoaded', function(){
+      'use strict';
+
+      // Debug panel
+      function showError(msg){
+        var p = document.getElementById('debug-panel');
+        if(!p) return;
+        p.style.display = 'block';
+        var div = document.createElement('div');
+        div.innerHTML = '<b>Błąd:</b> ' + msg;
+        p.appendChild(div);
+      }
+      window.addEventListener('error', function(e){ showError(e.message); });
+      window.addEventListener('unhandledrejection', function(e){ showError('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason)); });
+
+      // Helpers
+      function $(sel){ return document.querySelector(sel); }
+      function $all(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+      function pad2(n){ return String(n).padStart(2,'0'); }
+      function uid(){ return Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4); }
+      function sum(arr){ var s=0; for(var i=0;i<arr.length;i++){ s+=arr[i]; } return s; }
+      function clamp0(n){ return Math.max(0, n||0); }
+      function escapeHtml(str){
+        if(typeof str!=='string') return str;
+        return str.replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]); });
+      }
+      function dateToLocalISO(date){ return date.getFullYear() + '-' + pad2(date.getMonth()+1) + '-' + pad2(date.getDate()); }
+
+      // Filtrowanie tras względem osób
+      var ALLOW_GENERIC_ROUTES = false; // trasy bez przypisanych osób niewidoczne
+      function sameSet(a, b){
+        a = Array.isArray(a) ? a.slice().sort() : [];
+        b = Array.isArray(b) ? b.slice().sort() : [];
+        if(a.length !== b.length) return false;
+        for(var i=0;i<a.length;i++){ if(a[i] !== b[i]) return false; }
+        return true;
+      }
+
+      // Safe localStorage readers
+      function readLS(key, fallback){
+        try{
+          var raw = localStorage.getItem(key);
+          if(!raw || raw === 'undefined') return fallback;
+          var data = JSON.parse(raw);
+          if(data === null || data === undefined) return fallback;
+          if(Array.isArray(fallback)) return Array.isArray(data) ? data : fallback;
+          if(typeof fallback === 'object') return (data && typeof data === 'object') ? data : fallback;
+          return data;
+        }catch(err){
+          showError('Błąd odczytu "'+key+'": ' + err.message);
+          return fallback;
+        }
+      }
+      function writeLS(key, val){
+        try{ localStorage.setItem(key, JSON.stringify(val)); }
+        catch(err){ showError('Błąd zapisu "'+key+'": ' + err.message); }
+      }
+
+      // PL names
+      var monthsNominative = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+      var monthsGenitive   = ['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+      var weekdays = ['Pn','Wt','Śr','Cz','Pt','So','Nd'];
+
+      // State
+      var currentDate = new Date();
+      var selectedDate = null;
+      var editingPersonId = null;
+      var editingRouteId = null;
+      var editingRefuelingId = null;
+      var dayDirty = false;
+      var daySaveFn = null;
+      var calendarSwipeAttached = false;
+
+      // Data
+      var routes = readLS('routes', []);
+      var people = readLS('people', []);
+      var refuelings = readLS('refuelings', []);
+      var dayRecords = readLS('dayRecords', {});
+      var driverId = readLS('driverId', null); // globalny kierowca (jedna osoba)
+      var driverVacationDays = readLS('driverVacationDays', {}); // Urlopy kierowcy
+
+      if(!Array.isArray(routes)) routes = [];
+      if(!Array.isArray(people)) people = [];
+      if(!Array.isArray(refuelings)) refuelings = [];
+      if(!dayRecords || typeof dayRecords !== 'object' || Array.isArray(dayRecords)) dayRecords = {};
+
+      function saveAll(){
+        writeLS('routes', routes);
+        writeLS('people', people);
+        writeLS('refuelings', refuelings);
+        writeLS('dayRecords', dayRecords);
+        writeLS('driverId', driverId);
+        writeLS('driverVacationDays', driverVacationDays);
+        // reset cache zależnego od refuelings
+        refuelingsSortedCache = null;
+      }
+
+      // Holidays PL
+      function easterDate(year){
+        var a = year % 19, b = Math.floor(year/100), c = year % 100;
+        var d = Math.floor(b/4), e = b % 4, f = Math.floor((b+8)/25);
+        var g = Math.floor((b-f+1)/3), h = (19*a + b - d - g + 15) % 30;
+        var i = Math.floor(c/4), k = c % 4;
+        var l = (32 + 2*e + 2*i - h - k) % 7;
+        var m = Math.floor((a + 11*h + 22*l)/451);
+        var month = Math.floor((h + l - 7*m + 114)/31);
+        var day = ((h + l - 7*m + 114) % 31) + 1;
+        return new Date(year, month-1, day);
+      }
+      function addDays(date, days){ var d = new Date(date); d.setDate(d.getDate()+days); return d; }
+      function holidaysPL(year){
+        var map = {};
+        function set(m,d,name){ map[year+'-'+pad2(m)+'-'+pad2(d)] = name; }
+        set(1,1,'Nowy Rok'); set(1,6,'Trzech Króli');
+        set(5,1,'Święto Pracy'); set(5,3,'Święto Konstytucji 3 Maja');
+        set(8,15,'Wniebowzięcie NMP'); set(11,1,'Wszystkich Świętych');
+        set(11,11,'Święto Niepodległości'); set(12,25,'Boże Narodzenie'); set(12,26,'Drugi dzień Świąt BN');
+        var easter = easterDate(year);
+        var emon = addDays(easter,1);
+        var pentecost = addDays(easter,49);
+        var corpus = addDays(easter,60);
+        function add(dt,name){ set(dt.getMonth()+1, dt.getDate(), name); }
+        add(easter,'Wielkanoc'); add(emon,'Poniedziałek Wielkanocny');
+        add(pentecost,'Zesłanie Ducha Świętego'); add(corpus,'Boże Ciało');
+        return map;
+      }
+
+      // ========== Tankowania: segmenty "od tankowania do tankowania" ==========
+      var refuelingsSortedCache = null;
+      function getRefuelingsSorted(){
+        if(!refuelingsSortedCache){
+          refuelingsSortedCache = (refuelings||[]).slice().sort(function(a,b){
+            var da = a.date||'', db = b.date||'';
+            if(da===db) return 0;
+            return da<db ? -1 : 1;
+          });
+        }
+        return refuelingsSortedCache;
+      }
+      // Parametry paliwa obowiązujące w danym dniu (ostatnie tankowanie <= dzień)
+      function getFuelParamsForDate(dayDate){
+        var arr = getRefuelingsSorted();
+        if(!arr.length) return {price:null, l100:null, costPerKm:null};
+        var dISO = dateToLocalISO(dayDate);
+        var last = null;
+        for(var i=0;i<arr.length;i++){
+          var f = arr[i];
+          var fd = f.date || '';
+          if(fd <= dISO){ last = f; } else { break; }
+        }
+        if(!last) return {price:null, l100:null, costPerKm:null};
+        var price = +last.price > 0 ? +last.price : null;
+        var l100 = (+last.amount > 0 && +last.km > 0) ? (+last.amount / +last.km)*100 : null;
+        var cpk = (price!=null && l100!=null) ? (l100/100)*price : null;
+        return {price:price, l100:l100, costPerKm:cpk};
+      }
+
+      // Views
+      function showView(id){
+        var ids = ['main-menu','calendar-view','day-view','routes-view','people-view','refueling-view','costs-view'];
+        ids.forEach(function(v){ var el = document.getElementById(v); if(el) el.classList.add('hidden'); });
+        var view = document.getElementById(id);
+        if(view) view.classList.remove('hidden');
+
+        if(id==='calendar-view'){
+          renderCalendar();
+          setupCalendarSwipe();
+        }
+        if(id==='routes-view'){
+          renderRoutesTable();
+          renderRoutePeopleCheckboxes([]);
+          switchTab('#routes-view','routes-list');
+        }
+        if(id==='people-view'){ renderPeopleTable(); switchTab('#people-view','people-list'); }
+        if(id==='refueling-view'){
+          switchTab('#refueling-view','refueling-list');
+          initRefuelingMonthDefault();
+          renderRefuelingsTable();
+        }
+        if(id==='costs-view'){ initCostsMonthDefault(); var cr=$('#costs-results'); if(cr) cr.innerHTML=''; }
+      }
+
+      // Tabs
+      function setupTabs(rootSelector){
+        var root = document.querySelector(rootSelector);
+        if(!root) return;
+        var tabs = root.querySelectorAll('.tab');
+        Array.prototype.forEach.call(tabs, function(tab){
+          tab.addEventListener('click', function(){
+            switchTab(rootSelector, tab.getAttribute('data-tab'));
+          });
+        });
+      }
+      function switchTab(rootSelector, targetId){
+        var root = document.querySelector(rootSelector);
+        if(!root) return;
+        Array.prototype.forEach.call(root.querySelectorAll('.tab'), function(t){ t.classList.remove('active'); });
+        Array.prototype.forEach.call(root.querySelectorAll('.tab-content'), function(c){ c.classList.remove('active'); });
+        var tab = root.querySelector('.tab[data-tab="'+targetId+'"]');
+        var content = root.querySelector('#'+targetId);
+        if(tab) tab.classList.add('active');
+        if(content) content.classList.add('active');
+      }
+
+      // Calendar
+      function daysInMonth(y,m){ return new Date(y, m+1, 0).getDate(); } // m:0..11
+      function recordHasData(rec){
+        return !!(rec && ((rec.persons && rec.persons.length>0) || rec.routeTo || rec.routeFrom));
+      }
+      function renderCalendar(){
+        var y = currentDate.getFullYear();
+        var m = currentDate.getMonth();
+        var title = document.getElementById('current-month-year');
+        if(title) title.textContent = monthsNominative[m] + ' ' + y;
+
+        var grid = document.getElementById('calendar-grid');
+        if(!grid) return;
+        grid.innerHTML = '';
+
+        weekdays.forEach(function(w){
+          var head = document.createElement('div');
+          head.className = 'calendar-day';
+          head.style.fontWeight = 'bold';
+          head.style.background = 'var(--secondary-color)';
+          head.textContent = w;
+          grid.appendChild(head);
+        });
+
+        var first = new Date(y, m, 1);
+        var startOffset = (first.getDay() + 6) % 7; // 0=Pn
+        var totalDays = daysInMonth(y,m);
+        var hol = holidaysPL(y);
+        var mmKey = y+'-'+pad2(m+1);
+        var monthData = dayRecords[mmKey] || {};
+
+        for(var i=0;i<startOffset;i++){
+          var empty = document.createElement('div');
+          empty.className = 'calendar-day';
+          empty.style.visibility = 'hidden';
+          grid.appendChild(empty);
+        }
+
+        for(var d=1; d<=totalDays; d++){
+          var date = new Date(y, m, d);
+          var dayDiv = document.createElement('div');
+          dayDiv.className = 'calendar-day';
+          var wd = date.getDay(); // 0=Nd,6=So
+          if(wd===0 || wd===6) dayDiv.classList.add('weekend');
+
+          var dateKey = y+'-'+pad2(m+1)+'-'+pad2(d);
+          if(hol[dateKey]){
+            dayDiv.classList.add('holiday');
+            dayDiv.title = hol[dateKey];
+          }
+          if(driverVacationDays[dateKey]){
+            dayDiv.classList.add('driver-vacation');
+          }
+          var now = new Date();
+          if(now.toDateString() === date.toDateString()) dayDiv.classList.add('today');
+
+          dayDiv.textContent = d;
+
+          var rec = monthData[pad2(d)];
+          if(recordHasData(rec)){
+            dayDiv.classList.add('has-data');
+          }
+
+          (function(dt){
+            dayDiv.addEventListener('click', function(){ openDayView(dt); });
+          })(date);
+
+          grid.appendChild(dayDiv);
+        }
+      }
+
+      function openDayView(date){
+        selectedDate = date;
+        dayDirty = false;
+        daySaveFn = null;
+        var y = date.getFullYear(), m = date.getMonth()+1, d = date.getDate();
+        var dtTitle = document.getElementById('day-title');
+        if(dtTitle) dtTitle.textContent = 'Dzień: ' + d + ' ' + monthsGenitive[m-1] + ' ' + y;
+
+        var mmKey = y+'-'+pad2(m);
+        var existing = (dayRecords[mmKey] && dayRecords[mmKey][pad2(d)]) ? dayRecords[mmKey][pad2(d)] : null;
+
+        var rec = existing ? {persons:(existing.persons||[]).slice(), routeTo:(existing.routeTo||null), routeFrom:(existing.routeFrom||null)} : {persons:[], routeTo:null, routeFrom:null};
+
+        var hint = document.getElementById('day-hint');
+        if(hint){ hint.textContent=''; hint.classList.remove('show'); }
+
+        var wrap = document.getElementById('people-checkboxes');
+        if(wrap){ wrap.innerHTML = ''; }
+
+        // Urlop
+        var dateKeyForVacation = y+'-'+pad2(m)+'-'+pad2(d);
+        var vacCb = document.getElementById('driver-vacation-cb');
+        if(vacCb) {
+          vacCb.checked = !!(driverVacationDays[dateKeyForVacation]);
+          vacCb.addEventListener('change', function(){ dayDirty = true; });
+        }
+
+        // Osoby - checkboxy
+        for(var i=0;i<people.length;i++){
+          var p = people[i];
+          var label = document.createElement('label');
+          label.style.display='flex'; label.style.alignItems='center'; label.style.gap='8px'; label.style.marginBottom='6px';
+          var cb = document.createElement('input'); cb.type='checkbox';
+          cb.checked = (rec.persons||[]).indexOf(p.id) >= 0;
+          (function(pid, cbEl){
+            cbEl.addEventListener('change', function(){
+              var idx = rec.persons.indexOf(pid);
+              if(cbEl.checked){ if(idx<0) rec.persons.push(pid); }
+              else { if(idx>=0) rec.persons.splice(idx,1); }
+              dayDirty = true;
+              if(typeof refreshRoutesUI === 'function') refreshRoutesUI(); // po zmianie składu odśwież listy tras
+            });
+          })(p.id, cb);
+          var span = document.createElement('span');
+          var isDrv = (p.id === driverId);
+          span.innerHTML = escapeHtml(p.name) + (isDrv ? ' <span class="driver-badge">⭐</span>' : '');
+          label.appendChild(cb); label.appendChild(span);
+          if(wrap) wrap.appendChild(label);
+        }
+
+        var selTo = document.getElementById('route-to');
+        var selFrom = document.getElementById('route-from');
+        if(selTo){ selTo.innerHTML = '<option value="">Wybierz trasę</option>'; selTo.classList.remove('invalid'); }
+        if(selFrom){ selFrom.innerHTML = '<option value="">Wybierz trasę</option>'; selFrom.classList.remove('invalid'); }
+
+        // Filtrowanie tras po składzie osób
+        function routeMatchesPersons(rt, selectedIds){
+          var rp = Array.isArray(rt.persons) ? rt.persons : [];
+          if(rp.length === 0) return ALLOW_GENERIC_ROUTES;
+          return sameSet(rp, selectedIds); // dokładnie ten sam skład
+        }
+        function repopulateSelectFor(type, selectEl, keepId){
+          if(!selectEl) return;
+          var cur = keepId || selectEl.value;
+          selectEl.innerHTML = '<option value="">Wybierz trasę</option>';
+          var count = 0;
+          for(var i=0;i<routes.length;i++){
+            var rt = routes[i];
+            if(rt.type !== type) continue;
+            if(!routeMatchesPersons(rt, rec.persons)) continue;
+            var opt = document.createElement('option');
+            opt.value = rt.id; opt.textContent = rt.name + ' ('+(rt.km||0)+' km)';
+            selectEl.appendChild(opt);
+            count++;
+          }
+          if(cur && selectEl.querySelector('option[value="'+cur+'"]')) selectEl.value = cur;
+          else selectEl.value = '';
+          selectEl.disabled = (count===0);
+        }
+        function refreshRoutesUI(){
+          repopulateSelectFor('dojazd', selTo, rec.routeTo || null);
+          repopulateSelectFor('powrot', selFrom, rec.routeFrom || null);
+
+          if(hint){
+            var txt = '';
+            if(rec.persons.length===0){
+              txt = 'Najpierw wybierz osoby – wtedy pokażą się pasujące trasy.';
+            }else{
+              var noTo = selTo && selTo.disabled;
+              var noFrom = selFrom && selFrom.disabled;
+              if(noTo || noFrom){
+                var which = [];
+                if(noTo) which.push('dojazdu');
+                if(noFrom) which.push('powrotu');
+                txt = 'Brak tras '+ which.join(' i ') +' dla wybranego składu. Dodaj je w zakładce „Trasy”.';
+              }
+            }
+            hint.textContent = txt;
+            hint.classList.toggle('show', !!txt);
+          }
+        }
+
+        if(selTo) selTo.value = rec.routeTo || '';
+        if(selFrom) selFrom.value = rec.routeFrom || '';
+
+        if(selTo){ selTo.addEventListener('change', function(){ dayDirty = true; selTo.classList.remove('invalid'); if(hint){ hint.classList.remove('show'); } }); }
+        if(selFrom){ selFrom.addEventListener('change', function(){ dayDirty = true; selFrom.classList.remove('invalid'); if(hint){ hint.classList.remove('show'); } }); }
+
+        var saveBtn = document.getElementById('save-day');
+        if(saveBtn){
+          var doSave = function(){
+            if(selTo) rec.routeTo = selTo.value || null;
+            if(selFrom) rec.routeFrom = selFrom.value || null;
+
+            // Delikatna walidacja
+            var personsSelected = (rec.persons && rec.persons.length>0);
+            var missingTo = personsSelected && !rec.routeTo;
+            var missingFrom = personsSelected && !rec.routeFrom;
+            if((missingTo || missingFrom) && hint){
+              var parts = [];
+              if(missingTo) { parts.push('trasy dojazdu'); if(selTo) selTo.classList.add('invalid'); }
+              if(missingFrom) { parts.push('trasy powrotu'); if(selFrom) selFrom.classList.add('invalid'); }
+              hint.textContent = 'Wybrano osoby, ale nie wybrano ' + parts.join(' i ') + '.';
+              hint.classList.add('show');
+            }else if(hint){
+              hint.textContent = '';
+              hint.classList.remove('show');
+            }
+
+            // Urlop kierowcy zapis
+            var vacCb = document.getElementById('driver-vacation-cb');
+            var y_vac = selectedDate.getFullYear(), m_vac = selectedDate.getMonth()+1, d_vac = selectedDate.getDate();
+            var dateKey = y_vac+'-'+pad2(m_vac)+'-'+pad2(d_vac);
+            if(vacCb && vacCb.checked){
+              driverVacationDays[dateKey] = true;
+            } else {
+              delete driverVacationDays[dateKey];
+            }
+
+            var hasData = (rec.persons && rec.persons.length>0) || rec.routeTo || rec.routeFrom;
+            if(hasData){
+              var y2 = selectedDate.getFullYear(), m2 = selectedDate.getMonth()+1, d2 = selectedDate.getDate();
+              var mk = y2+'-'+pad2(m2);
+              if(!dayRecords[mk]) dayRecords[mk] = {};
+              dayRecords[mk][pad2(d2)] = {persons: rec.persons.slice(), routeTo: rec.routeTo || null, routeFrom: rec.routeFrom || null};
+            }else{
+              var y3 = selectedDate.getFullYear(), m3 = selectedDate.getMonth()+1, d3 = selectedDate.getDate();
+              var mk2 = y3+'-'+pad2(m3);
+              if(dayRecords[mk2] && dayRecords[mk2][pad2(d3)]){
+                delete dayRecords[mk2][pad2(d3)];
+                if(Object.keys(dayRecords[mk2]).length===0) delete dayRecords[mk2];
+              }
+            }
+            saveAll();
+            dayDirty = false;
+            showView('calendar-view');
+            renderCalendar();
+          };
+
+          daySaveFn = doSave;
+          saveBtn.onclick = doSave;
+        }
+
+        // Na start odśwież listy tras według aktualnego składu/osob
+        refreshRoutesUI();
+
+        showView('day-view');
+      }
+
+      // Routes - checkboxy osób dla trasy
+      function renderRoutePeopleCheckboxes(preselected){
+        var wrap = document.getElementById('route-people-checkboxes');
+        var hint = document.getElementById('route-people-hint');
+        if(!wrap) return;
+        wrap.innerHTML = '';
+        preselected = Array.isArray(preselected) ? preselected : [];
+
+        if(!people.length){
+          wrap.innerHTML = '<em>Brak osób. Najpierw dodaj osoby w zakładce „Osoby”.</em>';
+          if(hint){ hint.textContent = ''; hint.classList.remove('show'); }
+          return;
+        }
+
+        for(var i=0;i<people.length;i++){
+          var p = people[i];
+          var lab = document.createElement('label');
+          lab.style.display='inline-flex';
+          lab.style.alignItems='center';
+          lab.style.gap='8px';
+          lab.style.margin='0 16px 8px 0';
+
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.value = p.id;
+          cb.checked = preselected.indexOf(p.id) >= 0;
+
+          var span = document.createElement('span');
+          span.textContent = p.name;
+
+          lab.appendChild(cb);
+          lab.appendChild(span);
+          wrap.appendChild(lab);
+        }
+
+        if(hint){
+          hint.textContent = 'Ta trasa będzie dostępna wyłącznie dla wybranego tutaj składu osób.';
+          hint.classList.add('show');
+        }
+      }
+      function getSelectedRoutePeople(){
+        var wrap = document.getElementById('route-people-checkboxes');
+        if(!wrap) return [];
+        var cbs = wrap.querySelectorAll('input[type="checkbox"]');
+        var out = [];
+        Array.prototype.forEach.call(cbs, function(cb){ if(cb.checked) out.push(cb.value); });
+        return out;
+      }
+
+      function renderRoutesTable(){
+        var tbody = document.querySelector('#routes-table tbody');
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        for(var i=0;i<routes.length;i++){
+          var r = routes[i];
+          var names = (Array.isArray(r.persons) ? r.persons : []).map(function(pid){
+            var pp = people.find(function(x){ return x.id===pid; });
+            return pp ? pp.name : '?';
+          }).join(', ');
+          var personsText = names || '—';
+
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>'+escapeHtml(r.name)+'</td>'+
+            '<td>'+(r.type==='dojazd'?'Dojazd':'Powrót')+'</td>'+
+            '<td>'+ (+(r.km||0)) +'</td>'+
+            '<td>'+ escapeHtml(personsText) +'</td>'+
+            '<td>'+
+              '<button class="btn btn-secondary" data-action="edit" data-id="'+r.id+'">Edytuj</button> '+
+              '<button class="btn btn-secondary" data-action="del" data-id="'+r.id+'">Usuń</button>'+
+            '</td>';
+          tbody.appendChild(tr);
+        }
+
+        Array.prototype.forEach.call(tbody.querySelectorAll('button'), function(btn){
+          btn.addEventListener('click', function(e){
+            var id = e.currentTarget.getAttribute('data-id');
+            var action = e.currentTarget.getAttribute('data-action');
+            if(action==='del'){
+              if(confirm('Usunąć trasę?')){
+                routes = routes.filter(function(x){ return x.id!==id; });
+                for(var mk in dayRecords){
+                  if(!dayRecords.hasOwnProperty(mk)) continue;
+                  var month = dayRecords[mk];
+                  for(var dd in month){
+                    if(!month.hasOwnProperty(dd)) continue;
+                    var day = month[dd];
+                    if(day){
+                      if(day.routeTo===id) day.routeTo=null;
+                      if(day.routeFrom===id) day.routeFrom=null;
+                    }
+                  }
+                }
+                saveAll(); renderRoutesTable();
+              }
+            }else if(action==='edit'){
+              var rr = routes.find(function(x){ return x.id===id; });
+              if(!rr) return;
+              editingRouteId = id;
+              var rn = document.getElementById('route-name');
+              var rt = document.getElementById('route-type');
+              var rk = document.getElementById('route-km');
+              if(rn) rn.value = rr.name || '';
+              if(rt) rt.value = rr.type || 'dojazd';
+              if(rk) rk.value = rr.km || '';
+              renderRoutePeopleCheckboxes(Array.isArray(rr.persons) ? rr.persons : []);
+              switchTab('#routes-view','add-route');
+            }
+          });
+        });
+
+        if(!editingRouteId){
+          var rn = document.getElementById('route-name');
+          var rt = document.getElementById('route-type');
+          var rk = document.getElementById('route-km');
+          if(rn) rn.value = '';
+          if(rt) rt.value = 'dojazd';
+          if(rk) rk.value = '';
+          renderRoutePeopleCheckboxes([]);
+        }
+      }
+
+      var saveRouteBtn = document.getElementById('save-route');
+      if(saveRouteBtn){
+        saveRouteBtn.addEventListener('click', function(){
+          var nameEl = document.getElementById('route-name');
+          var typeEl = document.getElementById('route-type');
+          var kmEl = document.getElementById('route-km');
+          var name = nameEl ? nameEl.value.trim() : '';
+          var type = typeEl ? (typeEl.value==='powrot'?'powrot':'dojazd') : 'dojazd';
+          var km = kmEl ? parseFloat(kmEl.value) : 0;
+          var personsSel = getSelectedRoutePeople();
+
+          if(!name){ alert('Podaj nazwę trasy.'); return; }
+          if(!(km>0)){ alert('Podaj dodatni dystans (km).'); return; }
+
+          // Wymóg przypisania osób jeśli lista osób istnieje
+          if(people.length > 0 && personsSel.length === 0){
+            alert('Wybierz osoby przypisane do trasy.');
+            return;
+          }
+
+          if(editingRouteId){
+            var r = routes.find(function(x){ return x.id===editingRouteId; });
+            if(r){ r.name=name; r.type=type; r.km=km; r.persons = personsSel.slice(); }
+            editingRouteId = null;
+          }else{
+            routes.push({id:uid(), name:name, type:type, km:km, persons: personsSel.slice()});
+          }
+          saveAll(); renderRoutesTable(); switchTab('#routes-view','routes-list');
+        });
+      }
+
+      // People
+      function setDriver(id){
+        driverId = id;
+        saveAll();
+        renderPeopleTable();
+      }
+
+      function renderPeopleTable(){
+        var tbody = document.querySelector('#people-table tbody');
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        for(var i=0;i<people.length;i++){
+          var p = people[i];
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>'+escapeHtml(p.name) + (p.id===driverId ? ' <span class="driver-badge">⭐ Kierowca</span>' : '') + '</td>'+
+            '<td>'+ (+(p.kmLess||0)) +'</td>'+
+            '<td>'+ (+(p.amortization||0)).toFixed(2) +' zł/dzień</td>'+
+            '<td class="radio-center"><input type="radio" name="driver-radio" data-id="'+p.id+'" '+(p.id===driverId?'checked':'')+' /></td>'+
+            '<td>'+
+              '<button class="btn btn-secondary" data-action="edit" data-id="'+p.id+'">Edytuj</button> '+
+              '<button class="btn btn-secondary" data-action="del" data-id="'+p.id+'">Usuń</button>'+
+            '</td>';
+          tbody.appendChild(tr);
+        }
+
+        // Driver selection
+        Array.prototype.forEach.call(tbody.querySelectorAll('input[type="radio"][name="driver-radio"]'), function(radio){
+          radio.addEventListener('change', function(e){
+            var id = e.currentTarget.getAttribute('data-id');
+            setDriver(id);
+          });
+        });
+
+        // Edit/del
+        Array.prototype.forEach.call(tbody.querySelectorAll('button'), function(btn){
+          btn.addEventListener('click', function(e){
+            var id = e.currentTarget.getAttribute('data-id');
+            var action = e.currentTarget.getAttribute('data-action');
+            if(action==='del'){
+              if(confirm('Usunąć osobę?')){
+                people = people.filter(function(x){ return x.id!==id; });
+                if(driverId === id) driverId = null;
+
+                for(var mk in dayRecords){
+                  if(!dayRecords.hasOwnProperty(mk)) continue;
+                  var month = dayRecords[mk];
+                  for(var dd in month){
+                    if(!month.hasOwnProperty(dd)) continue;
+                    var day = month[dd];
+                    if(day && Array.isArray(day.persons)){
+                      var idx = day.persons.indexOf(id);
+                      if(idx>=0) day.persons.splice(idx,1);
+                    }
+                  }
+                }
+                // Usuń osobę z przypisań w trasach
+                for(var i=0;i<routes.length;i++){
+                  var rp = routes[i].persons;
+                  if(Array.isArray(rp)){
+                    var ix = rp.indexOf(id);
+                    if(ix >= 0) rp.splice(ix,1);
+                  }
+                }
+
+                saveAll(); renderPeopleTable(); renderRoutesTable();
+              }
+            }else if(action==='edit'){
+              var pp = people.find(function(x){ return x.id===id; });
+              if(!pp) return;
+              editingPersonId = id;
+              var pn = document.getElementById('person-name');
+              var pk = document.getElementById('person-km-less');
+              var pa = document.getElementById('person-amortization');
+              if(pn) pn.value = pp.name || '';
+              if(pk) pk.value = pp.kmLess || '';
+              if(pa) pa.value = pp.amortization || '';
+              switchTab('#people-view','add-person');
+            }
+          });
+        });
+
+        if(!editingPersonId){
+          var pn = document.getElementById('person-name');
+          var pk = document.getElementById('person-km-less');
+          var pa = document.getElementById('person-amortization');
+          if(pn) pn.value = '';
+          if(pk) pk.value = '';
+          if(pa) pa.value = '';
+        }
+      }
+
+      var savePersonBtn = document.getElementById('save-person');
+      if(savePersonBtn){
+        savePersonBtn.addEventListener('click', function(){
+          var pn = document.getElementById('person-name');
+          var pk = document.getElementById('person-km-less');
+          var pa = document.getElementById('person-amortization');
+          var name = pn ? pn.value.trim() : '';
+          var kmLess = pk ? (parseFloat(pk.value)||0) : 0;
+          var amortization = pa ? (parseFloat(pa.value)||0) : 0;
+          if(!name){ alert('Podaj imię i nazwisko.'); return; }
+          if(kmLess<0){ alert('Km mniej nie może być ujemne.'); return; }
+          if(amortization<0){ alert('Amortyzacja nie może być ujemna.'); return; }
+          if(editingPersonId){
+            var p = people.find(function(x){ return x.id===editingPersonId; });
+            if(p){ p.name=name; p.kmLess=kmLess; p.amortization=amortization; }
+            editingPersonId = null;
+          }else{
+            people.push({id:uid(), name:name, kmLess:kmLess, amortization:amortization});
+          }
+          saveAll(); renderPeopleTable(); switchTab('#people-view','people-list');
+        });
+      }
+
+      // Refuelings
+      function initRefuelingMonthDefault(){
+        var d = new Date();
+        var rm = document.getElementById('refueling-month');
+        if(rm) rm.value = d.getFullYear() + '-' + pad2(d.getMonth()+1);
+      }
+      function getRefuelingMonth(){
+        var rm = document.getElementById('refueling-month');
+        return rm && rm.value ? rm.value : null;
+      }
+      function renderRefuelingsTable(){
+        var tbody = document.querySelector('#refueling-table tbody');
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        var ym = getRefuelingMonth(); // 'YYYY-MM'
+        var arr = refuelings.slice().reverse();
+        if(ym){
+          arr = arr.filter(function(f){ return (f.date||'').slice(0,7) === ym; });
+        }
+        for(var i=0;i<arr.length;i++){
+          var f = arr[i];
+          var l100 = (f.km>0 && f.amount>0) ? (f.amount/f.km*100) : null;
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td>'+escapeHtml(f.date||'')+'</td>'+
+            '<td>'+ (+(f.price||0)).toFixed(2) + ' zł/l</td>'+
+            '<td>'+ (+(f.km||0)) + '</td>'+
+            '<td>'+ (+(f.amount||0)).toFixed(2) + ' l</td>'+
+            '<td>'+ (l100!=null ? l100.toFixed(2)+' L/100km' : '—') + '</td>'+
+            '<td>' +
+              '<button class="btn btn-secondary" data-action="edit" data-id="'+f.id+'">Edytuj</button> '+
+              '<button class="btn btn-secondary" data-action="del" data-id="'+f.id+'">Usuń</button>' +
+            '</td>';
+          tbody.appendChild(tr);
+        }
+
+        Array.prototype.forEach.call(tbody.querySelectorAll('button'), function(btn){
+          btn.addEventListener('click', function(e){
+            var id = e.currentTarget.getAttribute('data-id');
+            var action = e.currentTarget.getAttribute('data-action');
+            if(action==='del'){
+              if(confirm('Usunąć wpis tankowania?')){
+                refuelings = refuelings.filter(function(x){ return x.id!==id; });
+                saveAll(); renderRefuelingsTable();
+              }
+            }else if(action==='edit'){
+              var f = refuelings.find(function(x){ return x.id===id; });
+              if(!f) return;
+              enterRefuelingEditMode(f);
+            }
+          });
+        });
+      }
+
+      function resetRefuelingForm(setToday){
+        var d = document.getElementById('refueling-date');
+        var pr = document.getElementById('refueling-price');
+        var km = document.getElementById('refueling-km');
+        var am = document.getElementById('refueling-amount');
+        if(d) d.value = setToday ? new Date().toISOString().slice(0,10) : '';
+        if(pr) pr.value = '';
+        if(km) km.value = '';
+        if(am) am.value = '';
+      }
+
+      function updateRefuelingEditUI(){
+        var saveBtn = document.getElementById('save-refueling');
+        var cancelBtn = document.getElementById('cancel-refueling-edit');
+        if(editingRefuelingId){
+          if(saveBtn) saveBtn.textContent = 'Zapisz zmiany';
+          if(cancelBtn) cancelBtn.classList.remove('hidden');
+        }else{
+          if(saveBtn) saveBtn.textContent = 'Zapisz tankowanie';
+          if(cancelBtn) cancelBtn.classList.add('hidden');
+        }
+      }
+
+      function enterRefuelingEditMode(f){
+        editingRefuelingId = f.id;
+        var d = document.getElementById('refueling-date');
+        var pr = document.getElementById('refueling-price');
+        var km = document.getElementById('refueling-km');
+        var am = document.getElementById('refueling-amount');
+        if(d) d.value = f.date || '';
+        if(pr) pr.value = f.price != null ? f.price : '';
+        if(km) km.value = f.km != null ? f.km : '';
+        if(am) am.value = f.amount != null ? f.amount : '';
+        updateRefuelingEditUI();
+        switchTab('#refueling-view','add-refueling');
+      }
+
+      function exitRefuelingEditMode(){
+        editingRefuelingId = null;
+        resetRefuelingForm(true);
+        updateRefuelingEditUI();
+      }
+
+      var saveRefBtn = document.getElementById('save-refueling');
+      if(saveRefBtn){
+        saveRefBtn.addEventListener('click', function(){
+          var date = (document.getElementById('refueling-date')||{}).value;
+          var price = parseFloat((document.getElementById('refueling-price')||{}).value);
+          var km = parseFloat((document.getElementById('refueling-km')||{}).value);
+          var amount = parseFloat((document.getElementById('refueling-amount')||{}).value);
+          if(!date){ alert('Podaj datę.'); return; }
+          if(!(price>0 && km>0 && amount>0)){ alert('Uzupełnij poprawnie cenę, km i litry (>0).'); return; }
+
+          if(editingRefuelingId){
+            var f = refuelings.find(function(x){ return x.id === editingRefuelingId; });
+            if(f){
+              f.date = date; f.price = price; f.km = km; f.amount = amount;
+            }
+            exitRefuelingEditMode();
+          }else{
+            refuelings.push({id:uid(), date:date, price:price, km:km, amount:amount});
+          }
+
+          saveAll();
+          renderRefuelingsTable();
+          switchTab('#refueling-view','refueling-list');
+        });
+      }
+
+      var cancelRefEditBtn = document.getElementById('cancel-refueling-edit');
+      if(cancelRefEditBtn){
+        cancelRefEditBtn.addEventListener('click', function(){
+          if(confirm('Anulować edycję tego tankowania?')){
+            exitRefuelingEditMode();
+            switchTab('#refueling-view','refueling-list');
+          }
+        });
+      }
+
+      var refMonthEl = document.getElementById('refueling-month');
+      if(refMonthEl){
+        refMonthEl.addEventListener('change', function(){ renderRefuelingsTable(); });
+      }
+
+      // Costs
+      function initCostsMonthDefault(){
+        var d = new Date();
+        var cm = document.getElementById('costs-month');
+        if(cm) cm.value = d.getFullYear() + '-' + pad2(d.getMonth()+1);
+      }
+
+      var calcCostsBtn = document.getElementById('calculate-costs');
+      if(calcCostsBtn){
+        calcCostsBtn.addEventListener('click', function(){
+          var monthVal = (document.getElementById('costs-month')||{}).value;
+          if(!monthVal){ alert('Wybierz miesiąc.'); return; }
+          renderCostsForMonth(monthVal);
+        });
+      }
+
+      // Raport: osoby w kolumnach, pozycje kosztów w wierszach
+      function renderCostsForMonth(ym){
+        var parts = ym.split('-'); var y = +parts[0], m = +parts[1];
+        var mmKey = y + '-' + pad2(m);
+        var month = dayRecords[mmKey] || {};
+
+        var acc = {};
+        for(var i=0;i<people.length;i++){
+          var p = people[i];
+          acc[p.id] = {name:p.name, days:0, km:0, fuel:0, amort:0, total:0};
+        }
+
+        var carKmSum = 0;
+        var carFuelCostSum = 0;
+
+        for(var dd in month){
+          if(!month.hasOwnProperty(dd)) continue;
+          var rec = month[dd]; if(!rec) continue;
+
+          var rTo = routes.find(function(r){ return r.id===rec.routeTo; });
+          var rFrom = routes.find(function(r){ return r.id===rec.routeFrom; });
+          var kmTo = rTo ? (+rTo.km||0) : 0;
+          var kmFrom = rFrom ? (+rFrom.km||0) : 0;
+
+          var totalTripKm = kmTo + kmFrom;
+          carKmSum += totalTripKm;
+
+          var dayDate = new Date(y, m-1, parseInt(dd,10));
+          var fuelParams = getFuelParamsForDate(dayDate);
+          var costPerKmDay = fuelParams.costPerKm;
+          var dayFuelCost = (costPerKmDay!=null) ? (totalTripKm * costPerKmDay) : 0;
+          carFuelCostSum += dayFuelCost;
+
+          var persons = rec.persons||[];
+
+          // policz km udziałowe (wagi) i amortyzację
+          var weightsByPid = {};
+          var weightsSum = 0;
+          for(var j=0;j<persons.length;j++){
+            var pid = persons[j];
+            var pers = people.find(function(x){ return x.id===pid; });
+            if(!pers){ continue; }
+
+            var row = acc[pid] || (acc[pid] = {name:(pers.name||''), days:0, km:0, fuel:0, amort:0, total:0});
+            row.days += 1;
+
+            var pKm;
+            if(pid === driverId){
+              pKm = totalTripKm; // kierowca pokonuje całość
+            }else{
+              pKm = clamp0(kmTo - (+(pers.kmLess||0))) + clamp0(kmFrom - (+(pers.kmLess||0)));
+            }
+            weightsByPid[pid] = pKm;
+            weightsSum += pKm;
+
+            row.km += pKm; // km udziałowe (dla wglądu)
+            row.amort += (+(pers.amortization||0)); // amortyzacja per osoba obecna
+          }
+
+          // podział paliwa proporcjonalnie do km udziałowych
+          if(dayFuelCost>0 && weightsSum>0){
+            for(var j2=0;j2<persons.length;j2++){
+              var pid2 = persons[j2];
+              var row2 = acc[pid2];
+              if(!row2) continue;
+              var share = dayFuelCost * (weightsByPid[pid2] / weightsSum);
+              row2.fuel += share;
+            }
+          }
+        }
+
+        // totals
+        for(var pid in acc){
+          if(!acc.hasOwnProperty(pid)) continue;
+          var v = acc[pid];
+          v.total = v.fuel + v.amort;
+        }
+
+        var personOrder = people.map(function(p){ return p.id; });
+        function fmtInt(n){ return (n||0).toString(); }
+        function fmt2(n){ return (+(n||0)).toFixed(2); }
+
+        var infoTxt = 'Cena i spalanie liczone segmentami: od tankowania do następnego (forward-fill, obejmuje też wcześniejsze miesiące).';
+
+        var html = '<p style="margin-bottom:10px;color:#555">' + infoTxt + '</p>';
+        html += '<table><thead><tr><th>Pozycja</th>';
+        for(var k=0;k<personOrder.length;k++){
+          var pid2 = personOrder[k];
+          var name = acc[pid2] ? acc[pid2].name : '';
+          html += '<th>'+escapeHtml(name)+'</th>';
+        }
+        html += '<th>Suma</th></tr></thead><tbody>';
+
+        function addRow(label, prop, fmt, sumFmt){
+          var rowSum = 0;
+          html += '<tr><td>'+label+'</td>';
+          for(var k=0;k<personOrder.length;k++){
+            var pid3 = personOrder[k];
+            var cell = acc[pid3] ? acc[pid3][prop] : 0;
+            rowSum += (+cell||0);
+            html += '<td>'+(fmt ? fmt(cell) : cell)+'</td>';
+          }
+          html += '<td>'+(sumFmt ? sumFmt(rowSum) : rowSum)+'</td></tr>';
+        }
+
+        addRow('Obecność (dni)', 'days', fmtInt, fmtInt);
+        
+        // Km udziałowe: suma = km auta (po trasie kierowcy)
+        html += '<tr><td>Km udziałowe (kierowca = 100%)</td>';
+        for(var k=0;k<personOrder.length;k++){
+          var pid3 = personOrder[k];
+          var cell = acc[pid3] ? acc[pid3]['km'] : 0;
+          html += '<td>'+fmt2(cell)+'</td>';
+        }
+        html += '<td>'+fmt2(carKmSum)+'</td></tr>';
+
+        addRow('Paliwo [zł]', 'fuel', fmt2, fmt2);
+        addRow('Amortyzacja [zł]', 'amort', fmt2, fmt2);
+        addRow('Razem [zł]', 'total', fmt2, fmt2);
+
+        html += '</tbody></table>';
+
+        html += '<p style="color:#555; font-size:0.95rem;">' +
+          'Km samochodu (po trasie kierowcy): <b>'+ fmt2(carKmSum) +' km</b>' +
+          (carFuelCostSum>0 ? ' • Koszt paliwa samochodu (suma): <b>'+ fmt2(carFuelCostSum) +' zł</b>' : '') +
+          '</p>';
+
+        var target = document.getElementById('costs-results');
+        if(target) target.innerHTML = html;
+      }
+
+      // Swipe w kalendarzu
+      function setupCalendarSwipe(){
+        if(calendarSwipeAttached) return;
+        var el = document.getElementById('calendar-view');
+        if(!el) return;
+        var startX = null, startY = null, startT = 0;
+
+        el.addEventListener('touchstart', function(e){
+          if(!e.touches || e.touches.length!==1) return;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startT = Date.now();
+        }, {passive:true});
+
+        el.addEventListener('touchend', function(e){
+          if(startX==null) return;
+          var endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : startX;
+          var endY = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : startY;
+          var dx = endX - startX;
+          var dy = endY - startY;
+          var dt = Date.now() - startT;
+          if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && dt < 600){
+            if(dx < 0){
+              var y = currentDate.getFullYear(), m = currentDate.getMonth();
+              currentDate = new Date(y, m+1, 1);
+              renderCalendar();
+            }else{
+              var y2 = currentDate.getFullYear(), m2 = currentDate.getMonth();
+              currentDate = new Date(y2, m2-1, 1);
+              renderCalendar();
+            }
+          }
+          startX = startY = null; startT = 0;
+        }, {passive:true});
+
+        calendarSwipeAttached = true;
+      }
+
+      // Menu navigation
+      var cm = document.getElementById('calendar-menu');
+      if(cm) cm.addEventListener('click', function(){ showView('calendar-view'); });
+      var rm = document.getElementById('routes-menu');
+      if(rm) rm.addEventListener('click', function(){ showView('routes-view'); });
+      var pm = document.getElementById('people-menu');
+      if(pm) pm.addEventListener('click', function(){ showView('people-view'); });
+      var fm = document.getElementById('refueling-menu');
+      if(fm) fm.addEventListener('click', function(){ showView('refueling-view'); });
+      var kmenu = document.getElementById('costs-menu');
+      if(kmenu) kmenu.addEventListener('click', function(){ showView('costs-view'); });
+
+      // Back buttons
+      var b1 = document.getElementById('back-from-calendar'); if(b1) b1.addEventListener('click', function(){ showView('main-menu'); });
+      var b2 = document.getElementById('back-from-day'); if(b2) b2.addEventListener('click', function(){
+        if(dayDirty){
+          var wantSave = confirm('Masz niezapisane zmiany — czy zapisać?');
+          if(wantSave && typeof daySaveFn === 'function'){ daySaveFn(); return; }
+          dayDirty = false; daySaveFn = null;
+        }
+        showView('calendar-view');
+      });
+      var b3 = document.getElementById('back-from-routes'); if(b3) b3.addEventListener('click', function(){ showView('main-menu'); });
+      var b4 = document.getElementById('back-from-people'); if(b4) b4.addEventListener('click', function(){ showView('main-menu'); });
+      var b5 = document.getElementById('back-from-refueling'); if(b5) b5.addEventListener('click', function(){ showView('main-menu'); });
+      var b6 = document.getElementById('back-from-costs'); if(b6) b6.addEventListener('click', function(){ showView('main-menu'); });
+
+      // Calendar nav
+      var prev = document.getElementById('prev-month');
+      if(prev) prev.addEventListener('click', function(){
+        var y = currentDate.getFullYear(), m = currentDate.getMonth();
+        currentDate = new Date(y, m-1, 1);
+        renderCalendar();
+      });
+      var next = document.getElementById('next-month');
+      if(next) next.addEventListener('click', function(){
+        var y = currentDate.getFullYear(), m = currentDate.getMonth();
+        currentDate = new Date(y, m+1, 1);
+        renderCalendar();
+      });
+
+      // Tabs init
+      setupTabs('#routes-view');
+      setupTabs('#people-view');
+      setupTabs('#refueling-view');
+
+      // Reset formularza przy wejściu na "Dodaj/Edytuj tankowanie"
+      var addRefTab = document.querySelector('#refueling-view .tab[data-tab="add-refueling"]');
+      if(addRefTab){
+        addRefTab.addEventListener('click', function(){
+          resetRefuelingForm(true);
+          exitRefuelingEditMode();
+        });
+      }
+
+      // Odśwież checkboxy osób w formularzu trasy po przejściu do zakładki "Dodaj trasę"
+      var addRouteTab = document.querySelector('#routes-view .tab[data-tab="add-route"]');
+      if(addRouteTab){
+        addRouteTab.addEventListener('click', function(){
+          if(editingRouteId){
+            var rr = routes.find(function(x){ return x.id === editingRouteId; });
+            renderRoutePeopleCheckboxes(rr && Array.isArray(rr.persons) ? rr.persons : []);
+          }else{
+            renderRoutePeopleCheckboxes([]);
+          }
+        });
+      }
+
+      // Reset data
+      var resetBtn = document.getElementById('reset-data');
+      if(resetBtn){
+        resetBtn.addEventListener('click', function(){
+          if(!confirm('Zresetować wszystkie dane (osoby, trasy, dni, tankowania)?')) return;
+          routes = []; people = []; refuelings = []; dayRecords = {}; driverId = null; driverVacationDays = {};
+          saveAll();
+          renderRoutesTable(); renderPeopleTable(); renderRefuelingsTable();
+          showView('main-menu');
+          alert('Dane wyczyszczone.');
+        });
+      }
+
+      // Eksport danych (JSON)
+      var exportBtn = document.getElementById('export-data');
+      if(exportBtn){
+        exportBtn.addEventListener('click', function(){
+          var data = { routes:routes, people:people, refuelings:refuelings, dayRecords:dayRecords, driverId:driverId, driverVacationDays:driverVacationDays, exportedAt:new Date().toISOString(), version:2 };
+          var blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = 'cost-split-travel.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+        });
+      }
+
+      // Import danych (JSON)
+      var importInput = document.getElementById('import-file');
+      if(importInput){
+        importInput.addEventListener('change', function(e){
+          var file = e.target.files && e.target.files[0];
+          if(!file) return;
+          var reader = new FileReader();
+          reader.onload = function(){
+            try{
+              var data = JSON.parse(reader.result);
+              if(!data || typeof data !== 'object') throw new Error('Nieprawidłowy format pliku.');
+              if(!confirm('Zaimportować dane i nadpisać bieżące?')) return;
+              routes = Array.isArray(data.routes) ? data.routes : [];
+              people = Array.isArray(data.people) ? data.people : [];
+              refuelings = Array.isArray(data.refuelings) ? data.refuelings : [];
+              dayRecords = (data.dayRecords && typeof data.dayRecords==='object') ? data.dayRecords : {};
+              driverId = data.driverId || null;
+              driverVacationDays = (data.driverVacationDays && typeof data.driverVacationDays==='object') ? data.driverVacationDays : {};
+              saveAll();
+              renderRoutesTable(); renderPeopleTable(); renderRefuelingsTable();
+              alert('Dane zaimportowane.');
+            }catch(err){
+              alert('Błąd importu: ' + err.message);
+            }finally{
+              importInput.value = '';
+            }
+          };
+          reader.onerror = function(){ alert('Błąd odczytu pliku.'); importInput.value=''; };
+          reader.readAsText(file);
+        });
+      }
+
+      // Start
+      showView('main-menu');
+    });
+    </script>
+</body>
+</html>
